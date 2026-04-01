@@ -120,13 +120,16 @@ public class PostsServiceImpl implements PostsService {
 
     @Override
     public void deletePost(Long postId) {
-        Posts post = postsRepository.findByIdAndUserId(postId, SecurityUtils.getCurrentUserId())
-                .orElseThrow(() -> new ApiException(ResultCode.NOT_FOUND, "Post not found"));
-        List<Media> mediaList = new ArrayList<>(mediaRepository.findAllByPostId(postId));
+        boolean isOwner = postsRepository.existsByIdAndUserId(postId, SecurityUtils.getCurrentUserId());
+        if (!isOwner) {
+            throw new ApiException(ResultCode.FORBIDDEN, "You are not allowed to delete this post");
+        }
+        List<Media> mediaList = mediaRepository.findAllByPostId(postId);
+        List<Long> mediaIds = mediaList.stream().map(Media::getId).toList();
         List<String> fileNamesToDelete = mediaList.stream().map(Media::getCloudName).toList();
         transactionTemplate.execute(status -> {
-            postsRepository.delete(post);
-            mediaRepository.deleteAll(mediaList);
+            postsRepository.deletePostById(postId);
+            mediaRepository.deleteAllByIdInBatch(mediaIds);
             return null;
         });
         mediaService.cleanupFilesAsync(fileNamesToDelete);

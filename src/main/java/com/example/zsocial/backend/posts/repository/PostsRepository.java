@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -34,4 +35,11 @@ public interface PostsRepository extends JpaRepository<Posts, Long>, JpaSpecific
             "AND p.id < :lastPostId " +
             "ORDER BY p.id DESC ")
     Slice<Posts> findSuggestedPostsNextPage(@Param("id") Long userId, @Param("lastPostId") Long lastPostId, Pageable pageable);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "DELETE FROM posts WHERE id = :postId", nativeQuery = true)
+    void deletePostById(Long postId);
+
+    boolean existsByIdAndUserId(Long postId, Long userId);
+
 }

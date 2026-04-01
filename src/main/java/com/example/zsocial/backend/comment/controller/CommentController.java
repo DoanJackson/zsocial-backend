@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
-@Tag(name = "Comment", description = "Posts endpoints")
+@Tag(name = "Comment", description = "Comments endpoints")
 public class CommentController {
 
     private final CommentService commentService;
@@ -47,10 +47,10 @@ public class CommentController {
 
     @GetMapping("/comments/{commentId}/replies")
     public ResponseEntity<BaseResponse<CommonPage<CommentBaseResponse>>> getRepliesByCommentId(@PathVariable Long commentId,
-                                                                                             @RequestParam(required = false, defaultValue = "id") String sortField,
-                                                                                             @RequestParam(required = false, defaultValue = "ASC") Sort.Direction sortDirection,
-                                                                                             @RequestParam(required = false, defaultValue = "0") Integer page,
-                                                                                             @RequestParam(required = false, defaultValue = "10") Integer size) {
+                                                                                               @RequestParam(required = false, defaultValue = "id") String sortField,
+                                                                                               @RequestParam(required = false, defaultValue = "ASC") Sort.Direction sortDirection,
+                                                                                               @RequestParam(required = false, defaultValue = "0") Integer page,
+                                                                                               @RequestParam(required = false, defaultValue = "10") Integer size) {
         final PaginationRequest request = new PaginationRequest(page, size, sortField, sortDirection);
         CommonPage<CommentBaseResponse> response = commentService.getRepliesByCommentId(commentId, PaginationUtils.getPageable(request));
         return BaseResponse.success(response, ResultCode.SUCCESS, "Replies fetched successfully");

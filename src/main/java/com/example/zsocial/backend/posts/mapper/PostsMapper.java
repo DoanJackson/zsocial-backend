@@ -20,6 +20,7 @@ import java.util.List;
 public interface PostsMapper {
 
     @Mapping(target = "user.id", source = "userId")
+    @Mapping(target = "title", source = "request.title", defaultValue = "Untitled Post")
     Posts toPosts(PostsCreateRequest request, Long userId);
 
     @BeanMapping(nullValuePropertyMappingStrategy = org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
