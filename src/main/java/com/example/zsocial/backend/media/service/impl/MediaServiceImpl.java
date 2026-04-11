@@ -6,6 +6,7 @@ import com.example.zsocial.backend.common.exception.Asserts;
 import com.example.zsocial.backend.common.utils.FileUtils;
 import com.example.zsocial.backend.infrastructure.filestorage.FileStorageService;
 import com.example.zsocial.backend.infrastructure.filestorage.dto.UploadFileResult;
+import com.example.zsocial.backend.media.dto.enums.MediaTarget;
 import com.example.zsocial.backend.media.mapper.MediaMapper;
 import com.example.zsocial.backend.media.model.Media;
 import com.example.zsocial.backend.media.model.enums.MediaType;
@@ -127,4 +128,16 @@ public class MediaServiceImpl implements MediaService {
         }
         return rawData.stream().collect(Collectors.groupingBy(row -> (Long) row[0], Collectors.mapping(row -> (Media) row[1], Collectors.toList())));
     }
+
+    @Override
+    public List<Media> attachMediasToEntity(List<UploadFileResult> uploadFiles, MediaTarget target, Long entityId) {
+        if (uploadFiles == null || uploadFiles.isEmpty()) {
+            return null;
+        }
+        List<Media> mediaEntities = uploadFiles.stream().map(mediaMapper::toMedia).toList();
+        List<Media> savedMedia = mediaRepository.batchInsertMedias(mediaEntities);
+        mediaRepository.batchInsertMediaRelation(target, entityId, savedMedia.stream().map(Media::getId).toList());
+        return savedMedia;
+    }
+
 }

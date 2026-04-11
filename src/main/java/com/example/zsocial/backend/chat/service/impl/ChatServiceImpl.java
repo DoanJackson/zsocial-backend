@@ -27,6 +27,7 @@ import com.example.zsocial.backend.common.utils.DateTimesUtils;
 import com.example.zsocial.backend.common.utils.PaginationUtils;
 import com.example.zsocial.backend.common.utils.SecurityUtils;
 import com.example.zsocial.backend.infrastructure.filestorage.dto.UploadFileResult;
+import com.example.zsocial.backend.media.dto.enums.MediaTarget;
 import com.example.zsocial.backend.media.mapper.MediaMapper;
 import com.example.zsocial.backend.media.model.Media;
 import com.example.zsocial.backend.media.repository.MediaRepository;
@@ -87,23 +88,20 @@ public class ChatServiceImpl implements ChatService {
         String folder_path = "chat/" + conversationId.toString() + "/";
         List<UploadFileResult> uploadedFiles = mediaService.uploadFilesParallel(request.getFiles(), folder_path);
         try {
-            Message resultMessage = transactionTemplate.execute(status -> {
+            MessageResponse messageResponse = transactionTemplate.execute(status -> {
                 User sender = userService.getUserById(SecurityUtils.getCurrentUserId());
                 Message message = messageMapper.toMessage(request, conversationId, sender);
-                if (!uploadedFiles.isEmpty()) {
-                    List<Media> mediaEntities = uploadedFiles.stream().map(mediaMapper::toMedia).toList();
-                    List<Media> savedMedia = mediaRepository.saveAll(mediaEntities);
-                    message.setMedias(savedMedia);
-                }
-                Message response = messageRepository.save(message);
+                Message savedMessage = messageRepository.save(message);
+                List<Media> medias = mediaService.attachMediasToEntity(uploadedFiles, MediaTarget.MESSAGE, savedMessage.getId());
+
                 Conversation managedConv = conversationRepository.findById(conversationId).get();
                 managedConv.setLastMessageAt(LocalDateTime.now());
                 managedConv.setLastMessageContent(message.getContent());
                 managedConv.setLastMessageSender(sender);
-                return response;
+                return messageMapper.toMessageResponse(savedMessage, medias);
             });
 
-            MessageResponse messageResponse = messageMapper.toMessageResponse(resultMessage, resultMessage.getMedias());
+            // MessageResponse messageResponse = messageMapper.toMessageResponse(resultMessage, resultMessage.getMedias());
             String groupName = conversation.getGroupName() != null ? conversation.getGroupName() : messageResponse.getSender().getFullName();
             String groupAvatar = conversation.getGroupAvatar() == null ? null : conversation.getGroupAvatar().getUrl();
             ConversationType convType = conversation.getType();

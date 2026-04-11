@@ -1,6 +1,7 @@
 package com.example.zsocial.backend.media.service;
 
 import com.example.zsocial.backend.infrastructure.filestorage.dto.UploadFileResult;
+import com.example.zsocial.backend.media.dto.enums.MediaTarget;
 import com.example.zsocial.backend.media.model.Media;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -22,4 +23,6 @@ public interface MediaService {
     List<String> processMediaUpdate(List<Media> currentMedias, List<Long> keptMediaIds, List<UploadFileResult> newFiles);
 
     Map<Long, List<Media>> groupMediaByParentId(List<Object[]> rawData);
+
+    List<Media> attachMediasToEntity(List<UploadFileResult> uploadFiles, MediaTarget target, Long entityId);
 }
