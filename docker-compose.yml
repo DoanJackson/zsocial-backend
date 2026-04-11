@@ -2,7 +2,8 @@ version: "3.8"
 
 services:
   db:
-    image: postgres:15-alpine 
+    # image: postgres:15-alpine 
+    image: pgvector/pgvector:pg15
     container_name: zsocial_db
     restart: always
     environment:
@@ -12,7 +13,7 @@ services:
     ports:
       - "5438:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql/data
     deploy:
       resources:
         limits:
@@ -54,7 +55,11 @@ services:
       DB_URL: jdbc:postgresql://db:5432/zsocial?stringtype=unspecified
       RABBITMQ_HOST: rabbitmq
       GCS_CREDENTIALS_PATH: /app/gcs-key.json
+      SPRING_AI_GEMINI_API_KEY: ${GEMINI_API_KEY}
       JAVA_OPTS: "-Xmx400m -Xms256m"
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - ./gcs-key.json:/app/gcs-key.json:ro
 
 volumes:
   postgres_data:

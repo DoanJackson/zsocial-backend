@@ -35,11 +35,11 @@ public class UserController {
 
     @GetMapping("/search")
     public ResponseEntity<BaseResponse<CommonPage<UserDetailResponse>>> searchUsers(
-            @RequestParam String keyword,
-            @RequestParam(required = false, defaultValue = "id") String sortField,
-            @RequestParam(required = false, defaultValue = "ASC") Sort.Direction sortDirection,
-            @RequestParam(required = false, defaultValue = "0") Integer page,
-            @RequestParam(required = false, defaultValue = "4") Integer size
+            @RequestParam("keyword") String keyword,
+            @RequestParam(value = "sortField", required = false, defaultValue = "id") String sortField,
+            @RequestParam(value = "sortDirection", required = false, defaultValue = "ASC") Sort.Direction sortDirection,
+            @RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "4") Integer size
     ) {
         final PaginationRequest paginationRequest = new PaginationRequest(page, size, sortField, sortDirection);
         CommonPage<UserDetailResponse> response = userService.searchUsers(keyword, PaginationUtils.getPageable(paginationRequest));
@@ -55,7 +55,7 @@ public class UserController {
     }
 
     @GetMapping("/{userId}")
-    public ResponseEntity<BaseResponse<UserDetailResponse>> getUserProfileById(@PathVariable Long userId) {
+    public ResponseEntity<BaseResponse<UserDetailResponse>> getUserProfileById(@PathVariable("userId") Long userId) {
         UserDetailResponse response = userService.getUserProfileById(userId);
         return BaseResponse.success(response, ResultCode.SUCCESS, "User fetched successfully");
     }
