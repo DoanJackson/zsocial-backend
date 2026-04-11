@@ -16,12 +16,23 @@ RUN mvn clean package -DskipTests
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
 
+ENV TZ=Asia/Ho_Chi_Minh
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+RUN addgroup --system zsocial && adduser --system --ingroup zsocial zsocial
+
 # Copy file jar từ stage build sang.
 # Lưu ý: target/ZSocial.jar vì bạn đã đặt <finalName>ZSocial</finalName> trong pom.xml
 COPY --from=build /app/target/ZSocial.jar app.jar
 
-# Copy file key Google Cloud từ máy thật vào container
-COPY gcs-key.json /app/gcs-key.json
+# Chuyển quyền sở hữu file cho user zsocial
+RUN chown zsocial:zsocial /app/app.jar
+
+# Chuyển sang sử dụng user zsocial
+USER zsocial
+
+# # Copy file key Google Cloud từ máy thật vào container
+# COPY gcs-key.json /app/gcs-key.json
 
 # Khai báo cổng ứng dụng
 EXPOSE 8080

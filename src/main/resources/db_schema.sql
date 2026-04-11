@@ -132,3 +132,5 @@ CREATE TABLE media_message (
     message_id BIGINT REFERENCES message(id) ON DELETE CASCADE,
     PRIMARY KEY (media_id, message_id)
 );
+
+CREATE EXTENSION IF NOT EXISTS vector;
