@@ -13,6 +13,7 @@ import com.example.zsocial.backend.common.exception.ApiException;
 import com.example.zsocial.backend.common.exception.Asserts;
 import com.example.zsocial.backend.common.utils.SecurityUtils;
 import com.example.zsocial.backend.infrastructure.filestorage.dto.UploadFileResult;
+import com.example.zsocial.backend.media.dto.enums.MediaTarget;
 import com.example.zsocial.backend.media.mapper.MediaMapper;
 import com.example.zsocial.backend.media.model.Media;
 import com.example.zsocial.backend.media.repository.MediaRepository;
@@ -67,13 +68,9 @@ public class CommentServiceimpl implements CommentService {
                 Comment comment = commentMapper.toComment(request, postId, userId);
                 comment.setLevel(getCommentLevel(parentComment));
                 comment.setParentComment(parentComment);
-                if (!uploadedFiles.isEmpty()) {
-                    List<Media> mediaEntities = uploadedFiles.stream().map(mediaMapper::toMedia).toList();
-                    List<Media> savedMedia = mediaRepository.saveAll(mediaEntities);
-                    comment.setMedias(savedMedia);
-                }
-                commentRepository.save(comment);
-                return null;
+                Comment savedComment = commentRepository.save(comment);
+                mediaService.attachMediasToEntity(uploadedFiles, MediaTarget.COMMENT, savedComment.getId());
+                return savedComment;
             });
         } catch (Exception e) {
             List<String> fileNames = uploadedFiles.stream().map(UploadFileResult::getCloudName).toList();

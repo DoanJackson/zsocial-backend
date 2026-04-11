@@ -38,7 +38,7 @@ public class Conversation {
     @Column(name = "last_message_content")
     private String lastMessageContent;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "last_message_sender_id")
     private User lastMessageSender;
 

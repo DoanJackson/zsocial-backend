@@ -10,7 +10,7 @@ import com.example.zsocial.backend.common.exception.Asserts;
 import com.example.zsocial.backend.common.utils.PaginationUtils;
 import com.example.zsocial.backend.common.utils.SecurityUtils;
 import com.example.zsocial.backend.infrastructure.filestorage.dto.UploadFileResult;
-import com.example.zsocial.backend.media.dto.response.MediaBaseResponse;
+import com.example.zsocial.backend.media.dto.enums.MediaTarget;
 import com.example.zsocial.backend.media.mapper.MediaMapper;
 import com.example.zsocial.backend.media.model.Media;
 import com.example.zsocial.backend.media.repository.MediaRepository;
@@ -20,18 +20,28 @@ import com.example.zsocial.backend.posts.dto.request.PostsCreateRequest;
 import com.example.zsocial.backend.posts.dto.request.PostsSearchRequest;
 import com.example.zsocial.backend.posts.dto.request.PostsUpdateRequest;
 import com.example.zsocial.backend.posts.dto.response.PostResponse;
+import com.example.zsocial.backend.posts.dto.response.PostsCreatedPayload;
 import com.example.zsocial.backend.posts.dto.response.PostsDetailResponse;
+import com.example.zsocial.backend.posts.event.PostsCreatedEvent;
+import com.example.zsocial.backend.posts.event.PostsDeleteEvent;
 import com.example.zsocial.backend.posts.mapper.PostsMapper;
 import com.example.zsocial.backend.posts.model.Posts;
 import com.example.zsocial.backend.posts.model.enums.PostStatus;
 import com.example.zsocial.backend.posts.repository.PostsRepository;
 import com.example.zsocial.backend.posts.repository.specification.PostsSpecification;
+import com.example.zsocial.backend.posts.service.PostsAiService;
 import com.example.zsocial.backend.posts.service.PostsService;
 import com.example.zsocial.backend.security.component.UserPrinciple;
 import com.example.zsocial.backend.users.model.enums.RoleType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -49,9 +59,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PostsServiceImpl implements PostsService {
 
+    private final ApplicationEventPublisher eventPublisher;
+
     private final TransactionTemplate transactionTemplate;
 
     private final MediaService mediaService;
+    private final PostsAiService postsAiService;
 
     private final PostsRepository postsRepository;
     private final CommentRepository commentRepository;
@@ -68,17 +81,22 @@ public class PostsServiceImpl implements PostsService {
 
 //        2. luu thong tin file và bài post vao database
         try {
-            transactionTemplate.execute(status -> {
+            Posts result = transactionTemplate.execute(status -> {
                 Posts post = postsMapper.toPosts(request, SecurityUtils.getCurrentUserId());
                 post.setFolderId(UUID.fromString(folder_id));
-                if (!uploadedFiles.isEmpty()) {
-                    List<Media> mediaEntities = uploadedFiles.stream().map(mediaMapper::toMedia).toList();
-                    List<Media> savedMedia = mediaRepository.saveAll(mediaEntities);
-                    post.setMedias(savedMedia);
-                }
-                postsRepository.save(post);
-                return null;
+                Posts savedPost = postsRepository.save(post);
+                mediaService.attachMediasToEntity(uploadedFiles, MediaTarget.POST, savedPost.getId());
+                return savedPost;
             });
+
+            eventPublisher.publishEvent(new PostsCreatedEvent(PostsCreatedPayload.builder()
+                    .postId(result.getId())
+                    .title(result.getTitle())
+                    .content(result.getContent())
+                    .status(result.getStatus())
+                    .createdAt(result.getCreatedAt())
+                    .build()));
+
         } catch (Exception e) {
             List<String> fileNames = uploadedFiles.stream().map(UploadFileResult::getCloudName).toList();
             mediaService.cleanupFilesAsync(fileNames);
@@ -133,6 +151,7 @@ public class PostsServiceImpl implements PostsService {
             return null;
         });
         mediaService.cleanupFilesAsync(fileNamesToDelete);
+        eventPublisher.publishEvent(new PostsDeleteEvent(postId));
     }
 
     @Override
@@ -188,18 +207,48 @@ public class PostsServiceImpl implements PostsService {
         return getPostsCursorResponse(postsSlice);
     }
 
-    @Override
-    public CursorResponse<PostResponse> searchPosts(PostsSearchRequest searchRequest) {
-        List<Specification<Posts>> specs = new ArrayList<>();
-        specs.add(PostsSpecification.filterByKeyword(searchRequest.getKeyword()));
-        specs.add(PostsSpecification.filterByDateRange(searchRequest.getFromDate(), searchRequest.getToDate()));
-        specs.add(PostsSpecification.filterByStatus(List.of(PostStatus.PUBLIC)));
-        specs.add(PostsSpecification.filterByCursor(searchRequest.getLastPostId()));
+    // @Override
+    // public CursorResponse<PostResponse> searchPosts(PostsSearchRequest searchRequest) {
+    //     List<Specification<Posts>> specs = new ArrayList<>();
+    //     specs.add(PostsSpecification.filterByKeyword(searchRequest.getKeyword()));
+    //     specs.add(PostsSpecification.filterByDateRange(searchRequest.getFromDate(), searchRequest.getToDate()));
+    //     specs.add(PostsSpecification.filterByStatus(List.of(PostStatus.PUBLIC)));
+    //     specs.add(PostsSpecification.filterByCursor(searchRequest.getLastPostId()));
 
-        PaginationRequest request = new PaginationRequest(0, searchRequest.getSize(), "id", Sort.Direction.DESC);
-        Pageable pageable = PaginationUtils.getPageable(request);
-        Slice<Posts> postsSlice = postsRepository.findAll(Specification.allOf(specs), pageable);
-        return getPostsCursorResponse(postsSlice);
+    //     PaginationRequest request = new PaginationRequest(0, searchRequest.getSize(), "id", Sort.Direction.DESC);
+    //     Pageable pageable = PaginationUtils.getPageable(request);
+    //     Slice<Posts> postsSlice = postsRepository.findAll(Specification.allOf(specs), pageable);
+    //     return getPostsCursorResponse(postsSlice);
+    // }
+    @Override
+    public CommonPage<PostResponse> searchPosts(PostsSearchRequest searchRequest, Pageable pageable) {
+
+        List<Long> matchedPostIds = postsAiService.searchWithPagination(searchRequest, pageable);
+
+        if (matchedPostIds.isEmpty()) {
+            return CommonPage.empty();
+        }
+        // String idString = matchedPostIds.stream()
+        //         .map(String::valueOf)
+        //         .collect(Collectors.joining(","));
+        // List<Posts> posts = postsRepository.findAllByIdInWithOrder(matchedPostIds, idString);
+
+        int limit = pageable.getPageSize();
+        int offset = pageable.getPageNumber() * limit;
+        List<Posts> posts = postsRepository.findAllById(matchedPostIds);
+        Map<Long, Posts> postMap = posts.stream()
+                .collect(Collectors.toMap(Posts::getId, post -> post));
+
+        List<Posts> sortedPosts = matchedPostIds.stream()
+                .map(postMap::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        boolean hasNext = matchedPostIds.size() == searchRequest.getSize();
+
+        Page<Posts> pageResult = new PageImpl<>(sortedPosts, pageable, hasNext ? offset + limit + 1 : offset + sortedPosts.size());
+
+        return getPostsPageResponse(pageResult, pageable);
     }
 
     @Override
@@ -263,5 +312,6 @@ public class PostsServiceImpl implements PostsService {
         List<Object[]> mediaPost = mediaRepository.findAllByPostIds(postIds);
         return mediaService.groupMediaByParentId(mediaPost);
     }
+
 
 }
