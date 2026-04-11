@@ -18,6 +18,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -52,10 +54,11 @@ public class PostsController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<BaseResponse<CursorResponse<PostResponse>>> getPosts(
+    public ResponseEntity<BaseResponse<CommonPage<PostResponse>>> getPosts(
             @ParameterObject PostsSearchRequest searchRequest
     ) {
-        CursorResponse<PostResponse> response = postsService.searchPosts(searchRequest);
+        Pageable pageable = PageRequest.of(searchRequest.getPage(), searchRequest.getSize());
+        CommonPage<PostResponse> response = postsService.searchPosts(searchRequest, pageable);
         return BaseResponse.success(response, ResultCode.SUCCESS, "Posts fetched successfully");
     }
 

@@ -27,8 +27,7 @@ public interface PostsService {
 
     CursorResponse<PostResponse> getSuggestedPostsCursor(Long userId, CursorPostsRequest request);
 
-    CursorResponse<PostResponse> searchPosts(PostsSearchRequest searchRequest);
+    CommonPage<PostResponse> searchPosts(PostsSearchRequest searchRequest, Pageable pageable);
 
     CommonPage<PostResponse> getUserPosts(Long userId, Pageable pageable);
-
 }

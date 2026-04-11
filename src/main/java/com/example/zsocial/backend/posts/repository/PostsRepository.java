@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface PostsRepository extends JpaRepository<Posts, Long>, JpaSpecificationExecutor<Posts> {
@@ -34,4 +35,10 @@ public interface PostsRepository extends JpaRepository<Posts, Long>, JpaSpecific
             "AND p.id < :lastPostId " +
             "ORDER BY p.id DESC ")
     Slice<Posts> findSuggestedPostsNextPage(@Param("id") Long userId, @Param("lastPostId") Long lastPostId, Pageable pageable);
+
+//     @Query(value = "SELECT * FROM posts p WHERE p.id IN :ids " +
+//             "ORDER BY array_position(string_to_array(:idString, ',')::bigint[], p.id)"
+//             , nativeQuery = true)
+//     List<Posts> findAllByIdInWithOrder(@Param("ids") List<Long> ids, @Param("idString") String idString);
+
 }
