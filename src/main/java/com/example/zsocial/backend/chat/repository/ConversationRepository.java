@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,6 +25,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     boolean existsByIdAndMembersUserId(Long conversationId, Long userId);
 
+    @EntityGraph(attributePaths = {"lastMessageSender", "groupAvatar"})
     @Query("SELECT c FROM Conversation c " +
             "JOIN c.members m " +
             "WHERE m.user.id = :userId " +
@@ -31,6 +33,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
             "ORDER BY c.lastMessageAt DESC, c.id DESC ")
     Slice<Conversation> findFirstPage(Long userId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"lastMessageSender", "groupAvatar"})
     @Query("SELECT c FROM Conversation c " +
             "JOIN c.members m " +
             "WHERE m.user.id = :userId " +

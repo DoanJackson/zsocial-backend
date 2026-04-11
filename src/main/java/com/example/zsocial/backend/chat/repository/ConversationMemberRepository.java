@@ -11,7 +11,7 @@ import java.util.List;
 
 public interface ConversationMemberRepository extends JpaRepository<ConversationMember, ConversationMemberId> {
 
-    @EntityGraph(attributePaths = {"user"})
+    @EntityGraph(attributePaths = {"user", "user.avatar"})
     @Query("SELECT m FROM ConversationMember m " +
             "WHERE m.conversation.id IN :conversationIds AND m.user.id != :userId")
     List<ConversationMember> findAllByConversationIdInAndUserIdNotEqual(@Param("conversationIds") List<Long> conversationIds, @Param("userId") Long userId);
