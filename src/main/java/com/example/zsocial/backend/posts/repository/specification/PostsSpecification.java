@@ -60,4 +60,13 @@ public class PostsSpecification {
             return criteriaBuilder.equal(root.get("user").get("id"), userId);
         };
     }
+
+    public static Specification<Posts> filterByPostIds(List<Long> postIds) {
+        return (root, query, criteriaBuilder) -> {
+            if (postIds == null || postIds.isEmpty()) {
+                return null;
+            }
+            return criteriaBuilder.in(root.get("id")).value(postIds);
+        };
+    }
 }
