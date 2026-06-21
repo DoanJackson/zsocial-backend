@@ -32,4 +32,8 @@ public interface CommentRepository extends JpaRepository<Comment, Long>, JpaSpec
             "WHERE c.parentComment.id IN :parentIds AND c.deletedAt IS NULL " +
             "GROUP BY c.parentComment.id")
     List<Object[]> countRepliesForParents(@Param("parentIds") List<Long> parentIds);
+
+    @EntityGraph(attributePaths = {"post"})
+    @Query("SELECT c FROM Comment c JOIN FETCH c.post WHERE c.id = :commentId AND c.deletedAt IS NULL")
+    Optional<Comment> findByIdWithPost(Long commentId);
 }

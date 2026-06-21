@@ -31,6 +31,9 @@ import com.example.zsocial.backend.posts.repository.PostsRepository;
 import com.example.zsocial.backend.posts.repository.specification.PostsSpecification;
 import com.example.zsocial.backend.posts.service.PostsAiService;
 import com.example.zsocial.backend.posts.service.PostsService;
+import com.example.zsocial.backend.reaction.model.enums.ReactionTargetType;
+import com.example.zsocial.backend.reaction.repository.ReactionRepository;
+import com.example.zsocial.backend.reaction.service.ReactionService;
 import com.example.zsocial.backend.security.component.UserPrinciple;
 import com.example.zsocial.backend.users.model.enums.RoleType;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +55,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Service
@@ -64,6 +68,7 @@ public class PostsServiceImpl implements PostsService {
     private final TransactionTemplate transactionTemplate;
 
     private final MediaService mediaService;
+    private final ReactionService reactionService;
     private final PostsAiService postsAiService;
 
     private final PostsRepository postsRepository;
@@ -71,7 +76,6 @@ public class PostsServiceImpl implements PostsService {
     private final MediaRepository mediaRepository;
 
     private final PostsMapper postsMapper;
-    private final MediaMapper mediaMapper;
 
     @Override
     public void createPost(PostsCreateRequest request) {
@@ -152,23 +156,6 @@ public class PostsServiceImpl implements PostsService {
         });
         mediaService.cleanupFilesAsync(fileNamesToDelete);
         eventPublisher.publishEvent(new PostsDeleteEvent(postId));
-    }
-
-    @Override
-    public boolean isUserCommentPost(Long userId, Posts posts) {
-        if (userId == null) {
-            return false;
-        }
-        PostStatus status = posts.getStatus();
-        if (status == PostStatus.BANNED) {
-            return false;
-        }
-        if (status == PostStatus.ARCHIVED) {
-//        only owner can comment
-            return posts.getUser().getId() == userId;
-        }
-//        public posts
-        return true;
     }
 
     @Override
@@ -280,6 +267,43 @@ public class PostsServiceImpl implements PostsService {
         return mediaService.uploadFilesParallel(files, "posts/" + folder_id + "/");
     }
 
+    private CursorResponse<PostResponse> getPostsCursorResponse(Slice<Posts> postsSlice) {
+        List<PostResponse> posts = getPostResponses(postsSlice.getContent());
+        Long lastPostId = postsSlice.isEmpty() ? null : posts.getLast().getId();
+        String nextCursor = !postsSlice.hasNext() ? null : lastPostId.toString();
+        return new CursorResponse<>(posts, nextCursor, postsSlice.hasNext());
+    }
+
+    private CommonPage<PostResponse> getPostsPageResponse(Page<Posts> page, Pageable pageable) {
+        List<PostResponse> posts = getPostResponses(page.getContent());
+        return new CommonPage<>(posts, page.getTotalPages(), page.getTotalElements(), pageable.getPageSize(), page.getNumber(), page.isEmpty());
+    }
+
+    private List<PostResponse> getPostResponses(List<Posts> posts) {
+        if (posts.isEmpty()) return List.of();
+        List<Long> postIds = posts.stream().map(Posts::getId).toList();
+        Long userId = SecurityUtils.getCurrentUserId();
+
+        CompletableFuture<Map<Long, List<Media>>> mediaFuture = CompletableFuture.supplyAsync(() -> getMapMediaPostIds(postIds));
+        CompletableFuture<Map<Long, Long>> countFuture = CompletableFuture.supplyAsync(() -> getCountCommentPosts(postIds));
+        CompletableFuture<Map<Long, Long>> reactionFuture = CompletableFuture.supplyAsync(() -> getCountReactionPosts(postIds));
+        CompletableFuture<Set<Long>> reactedFuture = CompletableFuture.supplyAsync(() -> getUserReactedPostIds(userId, postIds));
+        CompletableFuture.allOf(mediaFuture, countFuture, reactionFuture, reactedFuture).join();
+
+        Map<Long, List<Media>> mediaMap = mediaFuture.join();
+        Map<Long, Long> countMap = countFuture.join();
+        Map<Long, Long> reactionMap = reactionFuture.join();
+        Set<Long> reactedIds = reactedFuture.join();
+
+        return posts.stream().map(post -> {
+            List<Media> mediaList = mediaMap.getOrDefault(post.getId(), List.of());
+            Long commentCount = countMap.getOrDefault(post.getId(), 0L);
+            Long reactionCount = reactionMap.getOrDefault(post.getId(), 0L);
+            boolean isReacted = reactedIds.contains(post.getId());
+            return postsMapper.toPostResponse(post, mediaList, commentCount, reactionCount, isReacted);
+        }).toList();
+    }
+
     private Map<Long, Long> getCountCommentPosts(List<Long> postIds) {
         if (postIds.isEmpty()) return Map.of();
         List<Object[]> commentCounts = commentRepository.countByPostIds(postIds);
@@ -289,22 +313,12 @@ public class PostsServiceImpl implements PostsService {
         ));
     }
 
-    private CursorResponse<PostResponse> getPostsCursorResponse(Slice<Posts> postsSlice) {
-        List<Long> postIds = postsSlice.getContent().stream().map(Posts::getId).toList();
-        Map<Long, List<Media>> mediaMap = getMapMediaPostIds(postIds);
-        Map<Long, Long> countMap = getCountCommentPosts(postIds);
-        List<PostResponse> posts = postsSlice.getContent().stream().map(post -> postsMapper.toPostResponse(post, mediaMap.getOrDefault(post.getId(), List.of()), countMap.getOrDefault(post.getId(), 0L), true)).toList();
-        Long lastPostId = postsSlice.isEmpty() ? null : posts.getLast().getId();
-        String nextCursor = !postsSlice.hasNext() ? null : lastPostId.toString();
-        return new CursorResponse<>(posts, nextCursor, postsSlice.hasNext());
+    private Map<Long, Long> getCountReactionPosts(List<Long> postIds) {
+        return reactionService.getReactionCounts(ReactionTargetType.POST, postIds);
     }
 
-    private CommonPage<PostResponse> getPostsPageResponse(Page<Posts> page, Pageable pageable) {
-        List<Long> postIds = page.getContent().stream().map(Posts::getId).toList();
-        Map<Long, List<Media>> mediaMap = getMapMediaPostIds(postIds);
-        Map<Long, Long> countMap = getCountCommentPosts(postIds);
-        List<PostResponse> posts = page.getContent().stream().map(post -> postsMapper.toPostResponse(post, mediaMap.getOrDefault(post.getId(), List.of()), countMap.getOrDefault(post.getId(), 0L), true)).toList();
-        return new CommonPage<>(posts, page.getTotalPages(), page.getTotalElements(), pageable.getPageSize(), page.getNumber(), page.isEmpty());
+    private Set<Long> getUserReactedPostIds(Long userId, List<Long> postIds) {
+        return reactionService.getUserReactedTargetIds(ReactionTargetType.POST, userId, postIds);
     }
 
     private Map<Long, List<Media>> getMapMediaPostIds(List<Long> postIds) {
@@ -312,6 +326,5 @@ public class PostsServiceImpl implements PostsService {
         List<Object[]> mediaPost = mediaRepository.findAllByPostIds(postIds);
         return mediaService.groupMediaByParentId(mediaPost);
     }
-
 
 }

@@ -1,5 +1,8 @@
 package com.example.zsocial.backend.social.service;
 
+import java.util.List;
+import java.util.Set;
+
 import com.example.zsocial.backend.social.dto.internal.RelationshipStatus;
 
 public interface FollowService {
@@ -8,5 +11,7 @@ public interface FollowService {
 
     void unfollowUser(Long targetUserId);
 
-    public RelationshipStatus getRelationShip(Long followerId, Long followingId);
+    RelationshipStatus getRelationShip(Long followerId, Long followingId);
+
+    Set<Long> getUserIdsFollowedByMe(Long currentUserId, List<Long> targetUserIds);
 }

@@ -7,6 +7,7 @@ import com.example.zsocial.backend.posts.model.enums.PostStatus;
 import com.example.zsocial.backend.users.model.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,6 +21,7 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 public class Posts extends AuditableEntity {
 
     @Id

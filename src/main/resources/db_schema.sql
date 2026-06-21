@@ -6,6 +6,9 @@ CREATE TYPE provider_type AS ENUM ('GOOGLE');
 CREATE TYPE post_status AS ENUM ('PUBLIC', 'ARCHIVED', 'BANNED');
 CREATE TYPE role_conversation AS ENUM ('MEMBER', 'ADMIN');
 CREATE TYPE conversation_type AS ENUM ('PRIVATE', 'GROUP');
+CREATE TYPE reaction_type AS ENUM ('LIKE', 'LOVE', 'HAHA', 'WOW', 'SAD', 'ANGRY');
+
+CREATE EXTENSION IF NOT EXISTS vector;
 
 -- INDEXES
 CREATE INDEX idx_user_fullname_lower ON users (LOWER(full_name));
@@ -63,8 +66,21 @@ CREATE TABLE posts (
     content    TEXT             NOT NULL,
     status     post_status NOT NULL DEFAULT 'PUBLIC',
     folder_id  UUID NOT NULL,
+    -- reaction_count BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ               DEFAULT NOW(),
     updated_at TIMESTAMPTZ
+);
+
+CREATE TABLE reactions (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    
+    post_id BIGINT REFERENCES posts(id) ON DELETE CASCADE,
+    comment_id BIGINT REFERENCES comment(id) ON DELETE CASCADE,
+    
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+
+    UNIQUE (post_id, user_id)
 );
 
 CREATE TABLE media_posts (
@@ -132,5 +148,3 @@ CREATE TABLE media_message (
     message_id BIGINT REFERENCES message(id) ON DELETE CASCADE,
     PRIMARY KEY (media_id, message_id)
 );
-
-CREATE EXTENSION IF NOT EXISTS vector;

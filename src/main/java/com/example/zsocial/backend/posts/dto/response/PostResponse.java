@@ -6,6 +6,7 @@ import com.example.zsocial.backend.users.dto.response.UserSummaryResponse;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
@@ -15,6 +16,7 @@ import java.util.List;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
+@Setter
 public class PostResponse {
     private Long id;
     private String title;
@@ -27,7 +29,8 @@ public class PostResponse {
 
     private Long commentCount;
 
-    private List<MediaBaseResponse> medias;
+    private Long reactionCount;
+    private boolean isReactedByMe;
 
-    private boolean isFollowed;
+    private List<MediaBaseResponse> medias;
 }

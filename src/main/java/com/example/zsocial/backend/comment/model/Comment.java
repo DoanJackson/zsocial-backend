@@ -6,6 +6,7 @@ import com.example.zsocial.backend.posts.model.Posts;
 import com.example.zsocial.backend.users.model.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -21,6 +22,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @SQLRestriction("deleted_at IS NULL")
+@Builder
 public class Comment extends AuditableEntity {
 
     @Id

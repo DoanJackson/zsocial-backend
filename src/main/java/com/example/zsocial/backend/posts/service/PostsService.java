@@ -18,9 +18,7 @@ public interface PostsService {
     void updatePost(Long postId, PostsUpdateRequest request);
 
     void deletePost(Long postId);
-
-    boolean isUserCommentPost(Long userId, Posts posts);
-
+    
     PostsDetailResponse getPostDetail(Long postId);
 
     CursorResponse<PostResponse> getFriendsPostsCursor(Long userId, CursorPostsRequest request);
