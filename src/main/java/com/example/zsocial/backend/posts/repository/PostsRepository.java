@@ -1,6 +1,8 @@
 package com.example.zsocial.backend.posts.repository;
 
 import com.example.zsocial.backend.posts.model.Posts;
+import com.example.zsocial.backend.posts.model.enums.PostStatus;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,5 +44,7 @@ public interface PostsRepository extends JpaRepository<Posts, Long>, JpaSpecific
     void deletePostById(Long postId);
 
     boolean existsByIdAndUserId(Long postId, Long userId);
+
+    boolean existsByIdAndStatus(Long postId, PostStatus status);
 
 }

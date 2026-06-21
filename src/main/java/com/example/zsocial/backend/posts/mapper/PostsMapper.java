@@ -30,8 +30,9 @@ public interface PostsMapper {
     PostsDetailResponse toPostsDetailResponse(Posts posts, List<Media> medias, Long commentCount);
 
     @Mapping(target = "author", source = "posts.user")
-    @Mapping(target = "isFollowed", defaultValue = "false")
     @Mapping(target = "medias", source = "medias")
-    PostResponse toPostResponse(Posts posts, List<Media> medias, Long commentCount, boolean isFollowed);
+    @Mapping(target = "reactionCount", source = "reactionCount")
+    @Mapping(target = "isReactedByMe", source = "isReactedByMe")
+    PostResponse toPostResponse(Posts posts, List<Media> medias, Long commentCount, Long reactionCount, boolean isReactedByMe);
 
 }

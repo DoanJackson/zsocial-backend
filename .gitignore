@@ -36,3 +36,4 @@ gcs-key.json
 .skill/**
 .agents/**
 .aiexclude/**
+swagger.yml
