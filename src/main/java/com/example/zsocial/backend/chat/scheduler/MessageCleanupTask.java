@@ -37,7 +37,7 @@ public class MessageCleanupTask {
 
     private final MediaRepository mediaRepository;
 
-    @Scheduled(cron = "* * 2 * * ?")
+    @Scheduled(cron = "0 0 2 * * ?")
     public void cleanupRecalledMessagesMedia() {
         log.info("CRON JOB: Bắt đầu dọn dẹp file của tin nhắn đã thu hồi...");
         LocalDateTime thresholdDate = LocalDateTime.now().minusDays(daysToKeep);
@@ -45,12 +45,13 @@ public class MessageCleanupTask {
         while (true) {
             Pageable limit = PageRequest.of(0, batchSize);
             List<Long> batchMessageIds = messageRepository.findRecalledMessageIdsBefore(thresholdDate, limit);
-            if (batchMessageIds.isEmpty()) break;
+            if (batchMessageIds.isEmpty())
+                break;
             List<Object[]> rawMediasToDelete = mediaRepository.findAllByMessageIds(batchMessageIds);
             List<Media> mediasToDelete = rawMediasToDelete.stream().map(row -> (Media) row[1]).toList();
             List<String> cloudNamesToDelete = mediasToDelete.stream().map(Media::getCloudName).toList();
             try {
-                transactionTemplate.execute(status ->{
+                transactionTemplate.execute(status -> {
                     if (!mediasToDelete.isEmpty()) {
                         mediaRepository.deleteAllInBatch(mediasToDelete);
                     }
